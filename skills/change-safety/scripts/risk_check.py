@@ -4609,6 +4609,60 @@ def _check_gatewayclass_controller(F, before, after, label):
     )
 
 
+def _gatewayclass_params_ref(doc):
+    ref = get(doc, "spec", "parametersRef")
+    if not isinstance(ref, dict):
+        return None
+    group = ref.get("group")
+    kind = ref.get("kind")
+    name = ref.get("name")
+    namespace = ref.get("namespace")
+    normalized = (
+        "" if group in (None, "") else str(group),
+        "" if kind in (None, "") else str(kind),
+        "" if name in (None, "") else str(name),
+        "" if namespace in (None, "") else str(namespace),
+    )
+    if not any(normalized):
+        return None
+    return normalized
+
+
+def _fmt_gatewayclass_params_ref(ref):
+    if ref is None:
+        return "(unset)"
+    group, kind, name, namespace = ref
+    head = "%s/%s" % (group, kind) if group else (kind or "(unknown)")
+    target = "%s/%s" % (namespace, name) if namespace else (name or "(unnamed)")
+    return "%s %s" % (head, target)
+
+
+def _check_gatewayclass_parameters(F, before, after, label):
+    if before.get("kind") != "GatewayClass":
+        return
+    b_ref = _gatewayclass_params_ref(before)
+    a_ref = _gatewayclass_params_ref(after)
+    if b_ref is None or b_ref == a_ref:
+        return
+    F.add(
+        "gatewayclass-parameters-change",
+        "medium",
+        label,
+        "%s spec.parametersRef: %s -> %s"
+        % (
+            label,
+            _fmt_gatewayclass_params_ref(b_ref),
+            _fmt_gatewayclass_params_ref(a_ref),
+        ),
+        "GatewayClass spec.parametersRef changed or removed: every Gateway "
+        "on this class is provisioned with different implementation-specific "
+        "parameters (or controller defaults), with no Gateway manifest change.",
+        "Verify the target parameters object exists and is compatible with "
+        "existing Gateways on this class, or create a new GatewayClass and "
+        "migrate Gateways incrementally.",
+    )
+
+
 _GATEWAY_FROM_RANK = {"Same": 0, "Selector": 1, "All": 2}
 
 
@@ -8509,6 +8563,7 @@ def compare_pair(F, before, after):
     _check_listenerset_listeners(F, before, after, label)
     _check_gateway_class(F, before, after, label)
     _check_gatewayclass_controller(F, before, after, label)
+    _check_gatewayclass_parameters(F, before, after, label)
     _check_config_data(F, before, after, label)
     _check_pdb(F, before, after, label)
     _check_hpa(F, before, after, label)
