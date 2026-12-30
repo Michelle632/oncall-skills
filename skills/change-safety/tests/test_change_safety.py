@@ -10014,6 +10014,113 @@ class TestHTTPRouteBackendChange(unittest.TestCase):
         self.assertNotIn("httproute-backend-change", added)
 
 
+class TestHTTPRouteTimeoutRaised(unittest.TestCase):
+    RULE = "httproute-timeout-raised"
+
+    def _route(self, timeouts=None, labels=None, extra_rules=None):
+        rule = {"backendRefs": [{"name": "api-v1", "port": 8080}]}
+        if timeouts is not None:
+            rule["timeouts"] = timeouts
+        spec_rules = [rule]
+        if extra_rules:
+            spec_rules.extend(extra_rules)
+        res = {
+            "apiVersion": "gateway.networking.k8s.io/v1",
+            "kind": "HTTPRoute",
+            "metadata": {"name": "api", "namespace": "prod"},
+            "spec": {"rules": spec_rules},
+        }
+        if labels is not None:
+            res["metadata"]["labels"] = labels
+        return res
+
+    def test_removed_or_sharply_raised_timeouts_flagged(self):
+        cases = (
+            (
+                "request-removed",
+                self._route({"request": "10s"}),
+                self._route(None),
+                "timeouts.request",
+            ),
+            (
+                "backendRequest-removed",
+                self._route({"request": "10s", "backendRequest": "5s"}),
+                self._route({"request": "10s"}),
+                "timeouts.backendRequest",
+            ),
+            (
+                "request-raised-4x",
+                self._route({"request": "500ms"}),
+                self._route({"request": "2s"}),
+                "timeouts.request",
+            ),
+            (
+                "request-raised-to-minutes",
+                self._route({"request": "10s"}),
+                self._route({"request": "1m"}),
+                "timeouts.request",
+            ),
+            (
+                "backendRequest-raised-compound",
+                self._route({"backendRequest": "10s"}),
+                self._route({"backendRequest": "1m30s"}),
+                "timeouts.backendRequest",
+            ),
+            (
+                "second-rule-raised",
+                self._route(
+                    {"request": "10s"},
+                    extra_rules=[
+                        {
+                            "backendRefs": [{"name": "admin", "port": 8080}],
+                            "timeouts": {"request": "5s"},
+                        }
+                    ],
+                ),
+                self._route(
+                    {"request": "10s"},
+                    extra_rules=[
+                        {
+                            "backendRefs": [{"name": "admin", "port": 8080}],
+                            "timeouts": {"request": "20s"},
+                        }
+                    ],
+                ),
+                "rules[1].timeouts.request",
+            ),
+        )
+        for name, before, after, needle in cases:
+            with self.subTest(case=name):
+                F, _, found = rules([before], [after])
+                self.assertIn(self.RULE, found)
+                item = next(i for i in F.items if i["rule"] == self.RULE)
+                self.assertEqual(item["severity"], "medium")
+                self.assertEqual(item["resource"], "HTTPRoute/prod/api")
+                self.assertIn(needle, item["evidence"])
+
+    def test_safe_controls_and_unparseable_durations_clean(self):
+        base = self._route({"request": "10s", "backendRequest": "5s"})
+        controls = (
+            ("label-only", base, self._route({"request": "10s", "backendRequest": "5s"}, labels={"tier": "edge"})),
+            ("unchanged", base, self._route({"request": "10s", "backendRequest": "5s"})),
+            ("lowered", base, self._route({"request": "5s", "backendRequest": "2s"})),
+            ("set-where-unset", self._route(None), self._route({"request": "10s", "backendRequest": "5s"})),
+            ("small-raise-below-4x", base, self._route({"request": "39s", "backendRequest": "19s"})),
+            ("equivalent-unit", self._route({"request": "1000ms"}), self._route({"request": "1s"})),
+            ("unparseable-after", base, self._route({"request": "not-a-duration", "backendRequest": "5s"})),
+            ("unparseable-before", self._route({"request": "bogus"}), self._route({"request": "1m"})),
+            ("negative-duration", base, self._route({"request": "-5s", "backendRequest": "5s"})),
+        )
+        for name, before, after in controls:
+            with self.subTest(case=name):
+                _, _, found = rules([before], [after])
+                self.assertNotIn(self.RULE, found)
+
+        # Newly added HTTPRoute stays clean.
+        _, _, added = rules([], [base])
+        self.assertNotIn(self.RULE, added)
+
+
 class TestGRPCRouteBackendChange(unittest.TestCase):
     def _route(self, backend_refs, labels=None, kind="GRPCRoute"):
         res = {
