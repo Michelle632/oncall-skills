@@ -11,9 +11,9 @@ python3 evals/run_evals.py agent-summary
 ## Deterministic-check evals — change-safety
 
 Checker: `skills/change-safety/scripts/risk_check.py`
-Scenario set: `scenarios/change-safety/` (14 core danger, 114 stretch
-danger, 99 safe controls)
-Run date: 2026-12-29 (results JSON: `results/deterministic-latest.json`)
+Scenario set: `scenarios/change-safety/` (14 core danger, 115 stretch
+danger, 100 safe controls)
+Run date: 2026-12-30 (results JSON: `results/deterministic-latest.json`)
 
 | Metric | Result |
 |---|---|
