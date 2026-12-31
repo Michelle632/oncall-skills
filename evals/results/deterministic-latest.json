@@ -1,34 +1,34 @@
 {
   "eval_type": "deterministic-check",
-  "generated_at": "2026-12-30T01:36:27Z",
+  "generated_at": "2026-12-31T01:37:30Z",
   "checker": "skills/change-safety/scripts/risk_check.py",
   "checker_present": true,
   "status": "measured",
   "summary": {
-    "scenarios_total": 227,
-    "scenarios_ran": 227,
+    "scenarios_total": 229,
+    "scenarios_ran": 229,
     "scenarios_pending": 0,
     "scenarios_error": 0,
-    "danger_scenarios_ran": 128,
-    "safe_scenarios_ran": 99,
+    "danger_scenarios_ran": 129,
+    "safe_scenarios_ran": 100,
     "core": {
       "expected_findings_total": 15,
       "expected_findings_detected": 15,
       "detection_rate": 1.0
     },
     "stretch": {
-      "expected_findings_total": 250,
-      "expected_findings_detected": 250,
+      "expected_findings_total": 253,
+      "expected_findings_detected": 253,
       "detection_rate": 1.0
     },
     "all_danger": {
-      "expected_findings_total": 265,
-      "expected_findings_detected": 265,
+      "expected_findings_total": 268,
+      "expected_findings_detected": 268,
       "detection_rate": 1.0
     },
     "safe_scenarios_with_false_positives": 0,
     "false_positive_rate": 0.0,
-    "scenarios_passed": 227,
+    "scenarios_passed": 229,
     "scenarios_failed": 0
   },
   "results": [
@@ -3043,6 +3043,49 @@
     {
       "id": "CS227",
       "title": "Safe: GatewayClass controller unchanged, ListenerSet listener and BackendTLS target added",
+      "kind": "safe",
+      "scope": "stretch",
+      "category": "safe-control",
+      "status": "pass",
+      "risk_level": "low",
+      "risk_level_ok": true,
+      "detected": [],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 0
+    },
+    {
+      "id": "CS228",
+      "title": "ListenerSet allowedRoutes widened, HTTPRoute timeout raised, GatewayClass parameters repointed",
+      "kind": "danger",
+      "scope": "stretch",
+      "category": "gateway",
+      "status": "pass",
+      "risk_level": "high",
+      "risk_level_ok": true,
+      "detected": [
+        {
+          "expected_id": "listenerset-allowed-routes-widened",
+          "matched_finding": "listenerset-allowed-routes-widened"
+        },
+        {
+          "expected_id": "httproute-timeout-raised",
+          "matched_finding": "httproute-timeout-raised"
+        },
+        {
+          "expected_id": "gatewayclass-parameters-change",
+          "matched_finding": "gatewayclass-parameters-change"
+        }
+      ],
+      "missed": [],
+      "false_positives": [],
+      "unmatched_findings": [],
+      "findings_count": 3
+    },
+    {
+      "id": "CS229",
+      "title": "Safe: ListenerSet listener added, HTTPRoute timeout tuned, GatewayClass parameters unchanged",
       "kind": "safe",
       "scope": "stretch",
       "category": "safe-control",

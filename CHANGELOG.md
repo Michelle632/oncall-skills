@@ -135,6 +135,23 @@ measured values at each release, reproducible with
   326 named rules, 227/227 eval scenarios, 0/99 false
   positives, 681 unit tests.
 
+- Change-safety rules `listenerset-allowed-routes-widened`
+  (medium, issue #249, PR #253 by BlackYuriJDU: an existing
+  ListenerSet listener's `allowedRoutes.namespaces` widening
+  admits routes from more namespaces through the parent
+  Gateway; narrowing stays clean), `httproute-timeout-raised`
+  (medium, issue #252, PR #254 by moaedsamer: an HTTPRoute
+  rule's `timeouts.request`/`backendRequest` removed or raised
+  4x or more lets slow backends hold connections far longer;
+  smaller raises and newly set timeouts stay clean), and
+  `gatewayclass-parameters-change` (medium, issue #250,
+  PR #255 by moaedsamer: a GatewayClass `spec.parametersRef`
+  changed or removed reprovisions every Gateway on the class
+  with different parameters; setting one where none was set
+  stays clean). Eval scenarios CS228 (danger) and CS229
+  (safe control). 329 named rules, 229/229 eval scenarios,
+  0/100 false positives, 690 unit tests.
+
 ## [0.5.2] - 2026-12-19
 
 ### Added

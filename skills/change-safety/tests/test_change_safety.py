@@ -10101,15 +10101,49 @@ class TestHTTPRouteTimeoutRaised(unittest.TestCase):
     def test_safe_controls_and_unparseable_durations_clean(self):
         base = self._route({"request": "10s", "backendRequest": "5s"})
         controls = (
-            ("label-only", base, self._route({"request": "10s", "backendRequest": "5s"}, labels={"tier": "edge"})),
-            ("unchanged", base, self._route({"request": "10s", "backendRequest": "5s"})),
+            (
+                "label-only",
+                base,
+                self._route(
+                    {"request": "10s", "backendRequest": "5s"}, labels={"tier": "edge"}
+                ),
+            ),
+            (
+                "unchanged",
+                base,
+                self._route({"request": "10s", "backendRequest": "5s"}),
+            ),
             ("lowered", base, self._route({"request": "5s", "backendRequest": "2s"})),
-            ("set-where-unset", self._route(None), self._route({"request": "10s", "backendRequest": "5s"})),
-            ("small-raise-below-4x", base, self._route({"request": "39s", "backendRequest": "19s"})),
-            ("equivalent-unit", self._route({"request": "1000ms"}), self._route({"request": "1s"})),
-            ("unparseable-after", base, self._route({"request": "not-a-duration", "backendRequest": "5s"})),
-            ("unparseable-before", self._route({"request": "bogus"}), self._route({"request": "1m"})),
-            ("negative-duration", base, self._route({"request": "-5s", "backendRequest": "5s"})),
+            (
+                "set-where-unset",
+                self._route(None),
+                self._route({"request": "10s", "backendRequest": "5s"}),
+            ),
+            (
+                "small-raise-below-4x",
+                base,
+                self._route({"request": "39s", "backendRequest": "19s"}),
+            ),
+            (
+                "equivalent-unit",
+                self._route({"request": "1000ms"}),
+                self._route({"request": "1s"}),
+            ),
+            (
+                "unparseable-after",
+                base,
+                self._route({"request": "not-a-duration", "backendRequest": "5s"}),
+            ),
+            (
+                "unparseable-before",
+                self._route({"request": "bogus"}),
+                self._route({"request": "1m"}),
+            ),
+            (
+                "negative-duration",
+                base,
+                self._route({"request": "-5s", "backendRequest": "5s"}),
+            ),
         )
         for name, before, after in controls:
             with self.subTest(case=name):
@@ -11126,7 +11160,11 @@ class TestGatewayClassParametersChange(unittest.TestCase):
     def test_safe_controls_clean(self):
         base = self._gatewayclass(self._ref())
         for case_name, before, after in (
-            ("label-only", base, self._gatewayclass(self._ref(), labels={"tier": "edge"})),
+            (
+                "label-only",
+                base,
+                self._gatewayclass(self._ref(), labels={"tier": "edge"}),
+            ),
             ("unchanged", base, self._gatewayclass(self._ref())),
             ("set-where-unset", self._gatewayclass(None), base),
             ("set-from-empty", self._gatewayclass({}), base),
