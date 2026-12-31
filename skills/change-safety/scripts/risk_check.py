@@ -4179,6 +4179,69 @@ def _fmt_httproute_backends(refs):
     return ", ".join(parts) if parts else "none"
 
 
+_GATEWAY_DURATION_FULL_RE = re.compile(r"^(?:\d+(?:ms|h|m|s))+$")
+_GATEWAY_DURATION_PART_RE = re.compile(r"(\d+)(ms|h|m|s)")
+_GATEWAY_DURATION_UNIT_MS = {
+    "ms": 1,
+    "s": 1000,
+    "m": 60_000,
+    "h": 3_600_000,
+}
+
+
+def _parse_gateway_duration_ms(value):
+    if not isinstance(value, str):
+        return None
+    raw = value.strip()
+    if not raw or not _GATEWAY_DURATION_FULL_RE.match(raw):
+        return None
+    total_ms = 0
+    for amount_str, unit in _GATEWAY_DURATION_PART_RE.findall(raw):
+        total_ms += int(amount_str) * _GATEWAY_DURATION_UNIT_MS[unit]
+    return total_ms
+
+
+def _httproute_timeout_changes(before, after):
+    b_rules = get(before, "spec", "rules") or []
+    a_rules = get(after, "spec", "rules") or []
+    if not isinstance(b_rules, list) or not isinstance(a_rules, list):
+        return []
+    changes = []
+    for idx, b_rule in enumerate(b_rules):
+        if idx >= len(a_rules):
+            break
+        a_rule = a_rules[idx]
+        if not isinstance(b_rule, dict) or not isinstance(a_rule, dict):
+            continue
+        b_timeouts = b_rule.get("timeouts")
+        a_timeouts = a_rule.get("timeouts")
+        b_timeouts = b_timeouts if isinstance(b_timeouts, dict) else {}
+        a_timeouts = a_timeouts if isinstance(a_timeouts, dict) else {}
+        for field in ("request", "backendRequest"):
+            b_raw = b_timeouts.get(field)
+            a_raw = a_timeouts.get(field)
+            b_set = isinstance(b_raw, str) and bool(b_raw.strip())
+            a_set = isinstance(a_raw, str) and bool(a_raw.strip())
+            if not b_set:
+                continue
+            if not a_set:
+                changes.append(
+                    "rules[%d].timeouts.%s: %s -> removed" % (idx, field, b_raw.strip())
+                )
+                continue
+            b_ms = _parse_gateway_duration_ms(b_raw)
+            a_ms = _parse_gateway_duration_ms(a_raw)
+            if b_ms is None or a_ms is None:
+                continue
+            if b_ms > 0 and a_ms >= b_ms * 4:
+                ratio = a_ms / b_ms
+                changes.append(
+                    "rules[%d].timeouts.%s: %s -> %s (%.4gx)"
+                    % (idx, field, b_raw.strip(), a_raw.strip(), ratio)
+                )
+    return changes
+
+
 def _check_httproute(F, before, after, label):
     if before.get("kind") != "HTTPRoute":
         return
@@ -4199,6 +4262,19 @@ def _check_httproute(F, before, after, label):
             "repointing Gateway traffic to different backend Services.",
             "Verify the target Service and port exist and are healthy "
             "before shifting Gateway traffic.",
+        )
+    timeout_changes = _httproute_timeout_changes(before, after)
+    if timeout_changes:
+        F.add(
+            "httproute-timeout-raised",
+            "medium",
+            label,
+            "%s spec.rules timeouts: %s" % (label, "; ".join(timeout_changes)),
+            "HTTPRoute rule timeout was removed or raised by 4x or more; "
+            "slow or hung backends can hold connections and caller threads "
+            "much longer than the route was tuned for.",
+            "Confirm callers, connection pools, and upstream budgets can "
+            "tolerate the longer or unbounded timeout before rolling out.",
         )
 
 
