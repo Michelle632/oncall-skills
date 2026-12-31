@@ -11063,6 +11063,92 @@ class TestGatewayClassControllerChange(unittest.TestCase):
             [self._gatewayclass()], [self._gatewayclass("other.io/gateway")]
         )
         self.assertNotIn("gateway-class-change", found)
+
+
+class TestGatewayClassParametersChange(unittest.TestCase):
+    RULE = "gatewayclass-parameters-change"
+
+    def _gatewayclass(
+        self,
+        params_ref=None,
+        controller="example.com/gateway",
+        labels=None,
+        kind="GatewayClass",
+    ):
+        res = {
+            "apiVersion": "gateway.networking.k8s.io/v1",
+            "kind": kind,
+            "metadata": {"name": "example"},
+            "spec": {"controllerName": controller},
+        }
+        if params_ref is not None:
+            res["spec"]["parametersRef"] = params_ref
+        if labels is not None:
+            res["metadata"]["labels"] = labels
+        return res
+
+    def _ref(
+        self,
+        group="example.com",
+        kind="GatewayParameters",
+        name="prod-params",
+        namespace="gateway-system",
+    ):
+        ref = {"group": group, "kind": kind, "name": name}
+        if namespace is not None:
+            ref["namespace"] = namespace
+        return ref
+
+    def test_parameters_ref_changes_and_removal_flagged(self):
+        base = self._gatewayclass(self._ref())
+        cases = (
+            ("group-changed", self._gatewayclass(self._ref(group="other.io"))),
+            ("kind-changed", self._gatewayclass(self._ref(kind="ProxyConfig"))),
+            ("name-changed", self._gatewayclass(self._ref(name="staging-params"))),
+            (
+                "namespace-changed",
+                self._gatewayclass(self._ref(namespace="other-ns")),
+            ),
+            ("namespace-removed", self._gatewayclass(self._ref(namespace=None))),
+            ("parametersRef-removed", self._gatewayclass(None)),
+            ("parametersRef-emptied", self._gatewayclass({})),
+        )
+        for case_name, after in cases:
+            with self.subTest(case=case_name):
+                F, _, found = rules([base], [after])
+                self.assertIn(self.RULE, found)
+                self.assertNotIn("gatewayclass-controller-change", found)
+                item = next(f for f in F.items if f["rule"] == self.RULE)
+                self.assertEqual(item["severity"], "medium")
+                self.assertEqual(item["resource"], "GatewayClass/example")
+                self.assertIn("spec.parametersRef:", item["evidence"])
+
+    def test_safe_controls_clean(self):
+        base = self._gatewayclass(self._ref())
+        for case_name, before, after in (
+            ("label-only", base, self._gatewayclass(self._ref(), labels={"tier": "edge"})),
+            ("unchanged", base, self._gatewayclass(self._ref())),
+            ("set-where-unset", self._gatewayclass(None), base),
+            ("set-from-empty", self._gatewayclass({}), base),
+            (
+                "controller-only-change",
+                base,
+                self._gatewayclass(self._ref(), controller="other.io/gateway"),
+            ),
+        ):
+            with self.subTest(case=case_name):
+                _, _, found = rules([before], [after])
+                self.assertNotIn(self.RULE, found)
+
+        # Newly added GatewayClass stays clean.
+        _, _, added = rules([], [base])
+        self.assertNotIn(self.RULE, added)
+
+    def test_other_kinds_with_parameters_ref_do_not_fire(self):
+        before = self._gatewayclass(self._ref(), kind="IngressClass")
+        after = self._gatewayclass(self._ref(name="other-params"), kind="IngressClass")
+        _, _, found = rules([before], [after])
+        self.assertNotIn(self.RULE, found)
         self.assertNotIn("ingressclass-controller-change", found)
 
 
